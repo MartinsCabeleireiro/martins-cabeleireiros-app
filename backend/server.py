@@ -27,9 +27,15 @@ app = FastAPI()
 api = APIRouter(prefix="/api")
 JWT_ALGORITHM = "HS256"
 
-@app.get("/")
+
+@app.api_route("/", methods=["GET", "HEAD"])
 def read_root():
     return {"status": "online", "message": "Backend do Martins Cabeleireiros a funcionar com sucesso!"}
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
+def health_check():
+    return Response(status_code=200)
 
 
 PyObjectId = Annotated[str, BeforeValidator(lambda v: str(v) if isinstance(v, ObjectId) else v)]
@@ -772,7 +778,7 @@ async def startup():
     await db.contacts.create_index("phone", unique=True)
     await db.contacts.create_index("name")
     await db.bookings.create_index("phone_digits")
-    async for b in db.bookings.find({}, {"phone": 1}):
+    async for b in db.bookings.find({"$or": [{"phone_digits": {"$exists": False}}, {"phone_digits": ""}]}, {"phone": 1}):
         await db.bookings.update_one({"_id": b["_id"]}, {"$set": {"phone_digits": phone_key(b.get("phone", ""))}})
     await seed_admin(os.environ["ADMIN_EMAIL"], os.environ["ADMIN_PASSWORD"], os.environ["ADMIN_NAME"])
     await seed_admin(os.environ["ADMIN2_EMAIL"], os.environ["ADMIN2_PASSWORD"], os.environ["ADMIN2_NAME"])
